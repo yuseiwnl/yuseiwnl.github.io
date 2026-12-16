@@ -1,0 +1,131 @@
+@font-face {
+  font-family: Geist;
+  font-weight: 100 900;
+  src: url(assets/geist.woff2) format("woff2");
+  font-display: swap;
+}
+* { box-sizing: border-box }
+:root {
+  --edge: clamp(24px, 4.15vw, 88px);
+}
+body {
+  margin: 0;
+  color: white;
+  background: #0449a8;
+  font: 450 16px Geist, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a, button {
+  font: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+  text-decoration: none;
+  cursor: pointer;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+:focus-visible { outline: 2px solid currentColor; outline-offset: 5px }
+img { display: block; width: 100% }
+svg { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round }
+.hero {
+  height: 100vh;
+  height: 100dvh;
+  min-height: max(360px, 30vw);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  user-select: none;
+  --vertical: clamp(24px, 4.4vh, 68px);
+}
+.landscape, .hero:after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.landscape { overflow: clip }
+.landscape img {
+  --zoom: 1.05;
+  height: 100%;
+  object-fit: cover;
+  object-position: 75% 68%;
+  transform: scale(var(--zoom));
+}
+.hero:after {
+  content: "";
+  background: radial-gradient(ellipse 43% 20% at 92% 4%, #022e669e 12%, transparent),
+              linear-gradient(180deg, #03245145, #06265000 21%, transparent 76%, #06275480);
+}
+header {
+  position: absolute;
+  z-index: 2;
+  inset-inline: var(--edge);
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+  letter-spacing: .04em;
+  text-shadow: 0 1px 7px #001e4b61;
+}
+header { top: var(--vertical) }
+.logo { width: 47px; margin-right: auto }
+nav { display: flex; gap: clamp(26px, 3vw, 60px); font-weight: 500 }
+nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: .33em;
+  padding-block: 9px;
+  position: relative;
+  letter-spacing: .035em;
+}
+nav a:after {
+  content: "";
+  position: absolute;
+  height: 1px;
+  inset: auto 0 4px;
+  background: currentColor;
+  transform: scaleX(0);
+}
+nav a:hover:after { transform: scaleX(1) }
+nav svg { width: .9em; height: .9em; stroke-width: 2 }
+h1 {
+  position: absolute;
+  z-index: 1;
+  left: 25%;
+  top: 30%;
+  width: min(26vw, 47vh);
+  transform: translate(-50%,-50%);
+  margin: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 12px #00437b21);
+}
+h1 img { aspect-ratio: 407/178; transform: rotate(-6deg) }
+@media (min-aspect-ratio: 2/1) {
+  .landscape img { object-position: 75% 76% }
+  h1 { top: 26% }
+}
+@media (max-aspect-ratio: 4/3) {
+  h1 { width: 32vw; left: 24%; top: 28% }
+}
+@media (max-aspect-ratio: 11/10) {
+  .landscape { top: 17%; mask-image: linear-gradient(transparent, black 17%) }
+  .landscape img { object-position: 75% center }
+  h1 { width: min(42vw, 30vh); left: 31%; top: 21% }
+  .hero:after { background: linear-gradient(#031d4c55, #00326b20 30%, transparent 48%, transparent 78%, #06275480) }
+}
+@media (max-width: 760px) {
+  :root { --edge: 5vw }
+  .hero { --vertical: 24px }
+  .logo { width: 36px }
+  nav { gap: 4.5vw; font-size: 13px }
+}
+@media (max-aspect-ratio: 2/3) {
+  .landscape img { object-position: 83% center }
+  h1 { width: min(60vw, 30vh); left: 43% }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .hero { --vertical: 15px }
+  h1 { top: 27%; width: min(25vw, 40vh) }
+}
+@media (max-width: 360px) {
+  nav { gap: 3.5vw }
+}
