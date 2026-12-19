@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ラグドールを回して見る ｜ 海を望む丘</title>
+<link rel="icon" href="../../assets/mark.svg">
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; overflow: hidden; background: #d8dde2; font: 12px/1.4 system-ui, sans-serif; color: #1d2730 }
+  h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%) }
+  canvas { display: block; width: 100vw; height: 100vh; height: 100dvh; cursor: grab; touch-action: none }
+  canvas:active { cursor: grabbing }
+  canvas:focus-visible { outline: 2px solid #2f6db0; outline-offset: -2px }
+  form { display: contents }
+  /* Drags beside the bar reach the canvas. */
+  #over { position: absolute; left: 12px; top: 12px; right: 12px; display: flex; align-items: flex-start; gap: 8px; pointer-events: none }
+  #top { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: auto }
+  select, button, #bottom a { font: 12px system-ui, sans-serif; border: 1px solid #9aa6b1; background: #f4f6f8; color: #1d2730; border-radius: 6px; padding: 5px 9px; cursor: pointer; text-decoration: none }
+  button.on { background: #1d2730; color: #f4f6f8; border-color: #1d2730 }
+  button:disabled { opacity: .45; cursor: default }
+  :is(select, button, a):focus-visible { outline: 2px solid #2f6db0; outline-offset: 2px }
+  .sep { width: 1px; height: 22px; background: #9aa6b1; margin: 0 4px }
+  #readout { padding: 8px 10px; background: #f4f6f8e8; border: 1px solid #9aa6b1; border-radius: 6px; font: 11px/1.5 ui-monospace, monospace; white-space: pre; font-variant-numeric: tabular-nums }
+  #readout:empty { display: none }
+  #bottom { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: #f4f6f8e8; border: 1px solid #9aa6b1; border-radius: 8px; padding: 8px 10px }
+  #bottom span { margin-left: auto }
+  #status { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; text-align: center; font-size: 15px; background: #d8dde2; pointer-events: none }
+  #status:empty { display: none }
+  dialog { width: min(92vw, 1120px); max-width: none; padding: 18px; border: 1px solid #9aa6b1; border-radius: 8px; background: #f4f6f8; color: inherit; font-size: 14px; line-height: 1.8 }
+  dialog h2 { margin: 0 0 12px; font-size: 16px }
+  dialog img { display: block; width: 100%; height: auto; border-radius: 6px }
+  dialog p { margin: 10px 0 }
+  @media (max-width: 680px) { .sep { display: none } }
+</style>
+<h1>ラグドールを回して見る</h1>
+<canvas tabindex="0" aria-label="ラグドールの3Dモデル。ドラッグか左右上下の矢印キーで回し、ホイールか＋と−のキーで大きさを変える。Shiftキーを押しながらのドラッグか矢印キーで、見る位置を動かす。Homeキーで最初の視点に戻る"></canvas>
+<form inert>
+  <div id="over">
+    <div id="top">
+      <select name="coat" title="毛の表示">
+        <option value="fur">毛あり</option>
+        <option value="skin">下地だけ</option>
+      </select>
+      <span class="sep"></span>
+      <button type="button" data-view="0,8">正面</button>
+      <button type="button" data-view="90,8">右</button>
+      <button type="button" data-view="180,8">後ろ</button>
+      <button type="button" data-view="270,8">左</button>
+      <button type="button" data-view="180,80">真上</button>
+      <span class="sep"></span>
+      <button type="button" data-toggle="spin" class="on" aria-pressed="true">自動で回す</button>
+      <button type="button" data-toggle="motion" class="on" aria-pressed="true">呼吸と尻尾</button>
+      <span class="sep"></span>
+      <button type="button" name="poses">立ち姿から座るまで</button>
+      <button type="button" name="still" title="丘の全景と猫の後ろ姿をPNGで保存する">静止画を保存 ↓</button>
+    </div>
+    <output id="readout"></output>
+  </div>
+  <div id="bottom">
+    <button type="button" data-zoom="0.8" title="縮小（−）" aria-label="縮小">−</button>
+    <button type="button" data-zoom="1.25" title="拡大（＋）" aria-label="拡大">＋</button>
+    <button type="button" title="最初の視点（Home）">最初の視点</button>
+    <a href="../../">丘でなでる ↗</a>
+    <span>ドラッグで回転、ホイールやピンチで拡大、Shift＋ドラッグか2本指のドラッグで移動。左右は猫自身から見た向きです。</span>
+  </div>
+</form>
+<dialog aria-labelledby="poses">
+  <h2 id="poses">四本足の立ち姿から、丘に座るまで</h2>
+  <a href="poses.webp">
+    <img src="poses.webp" width="2520" height="912" loading="lazy"
+         alt="左から、短い毛の立ち姿、座った下地、胸と尻尾に長い毛を加えた姿。拡大して見る">
+  </a>
+  <p>Meshyで作った立ち姿をもとに、前脚をそろえて後ろ脚を折り、尻尾を左に回しました。中央と右は同じ姿勢で、長い毛の有無だけが違います。</p>
+  <form method="dialog"><button>閉じる</button></form>
+</dialog>
+<div id="status">HTTPサーバーで開くと、ここにモデルを読み込みます。</div>
+<script type="module" src="./viewer.js"></script>
+</html>

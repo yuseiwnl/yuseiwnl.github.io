@@ -1,5 +1,18 @@
 import { mipmap, projection, width, height } from './camera.js';
 
+// The shadow of the seated body on the slope, away from the sun of fur.js. q is
+// in pixels from the point under the cat, with y measured down the slope.
+export const bodyShadow = `
+float bodyShadow(vec2 q) {
+  float contact = exp(-sq((q.x-14.)/88.)-sq((q.y-6.)/22.));
+  vec2 a = q-vec2(47.,14.), axis = vec2(243.,58.);
+  float along = clamp(dot(a,axis)/dot(axis,axis),0.,1.);
+  vec2 off = a-axis*along;
+  float reach = exp(-sq(off.x/46.)-sq(off.y/22.))*(1.-.4*along);
+  return .82*contact+.5*reach;
+}
+`;
+
 const common = `#version 300 es
 precision highp float;
 precision highp int;
@@ -7,6 +20,7 @@ precision highp int;
 uniform int layer;
 uniform float time;
 uniform sampler2D art, plate;
+uniform vec3 tailShadow[3];
 
 const int SKY = 0, SEA = 1, HILL = 2, GRASS = 3;
 const vec2 size = vec2(${width}, ${height});
@@ -25,6 +39,40 @@ float noise(vec2 a) {
 // The mipmap of the paintings to read, set in the fragment shader.
 float detail = 0.;
 vec3 original(vec2 p) { return textureLod(art,p/size,detail).rgb; }
+
+// Brushwork in streaks that rise to the right.
+float streak(vec2 p) {
+  vec2 q = vec2(.8*p.x-.6*p.y,.6*p.x+.8*p.y)*vec2(.026,.16);
+  vec2 cell = floor(q), f = smoothstep(0.,1.,fract(q));
+  return mix(mix(noise(cell),noise(cell+vec2(1,0)),f.x),
+             mix(noise(cell+vec2(0,1)),noise(cell+vec2(1,1)),f.x),f.y);
+}
+${bodyShadow}
+// The shadow of the body and the tail on the grass, like the shade painted on the slope.
+vec3 meadowLight(vec2 p, vec3 grass) {
+  vec2 q = p - vec2(1278,768);
+  q.y += .087*q.x;
+  if (abs(q.y) > 140. || abs(q.x) > 400.) return vec3(1);
+  // Bright strokes in the painting are raised blades catching the sun.
+  float tips = smoothstep(.31,.83,grass.g);
+  q.y += 5.*(tips-.55);
+  float plume = 0.;
+  for (int i=0; i<3; ++i) {
+    float lift = tailShadow[i].z;
+    vec2 diff = p-tailShadow[i].xy-vec2(.34,.09)*lift;
+    diff.y += 4.*(tips-.6)-3.;
+    vec2 blur = vec2(43.,14.)+vec2(.28,.36)*lift;
+    plume += exp(-dot(diff/blur,diff/blur))/(1.+lift*.036);
+  }
+  float cover = bodyShadow(q)+.83*plume;
+  float shade = smoothstep(.27,.43,cover+.42*(streak(p)-.5)*(1.-smoothstep(.5,1.,cover)));
+  float deep = smoothstep(.55,1.1,cover);
+  vec3 cool = mix(vec3(.1,.37,.6),vec3(.2,.52,.64),(1.-.8*deep)*smoothstep(.42,.95,grass.g));
+  vec3 light = cool*(1.-vec3(.38,.34,.26)*deep)/max(grass,.05);
+  // Grass that is painted in shade already must not get lighter.
+  light.rg = min(light.rg,1.);
+  return mix(vec3(1),light,shade);
+}
 `;
 
 export const vertex = common + projection + `
@@ -45,6 +93,11 @@ vec3 blade() {
   root.z -= .26*pos.z*s*s;
   vec3 grass = original(info.xy);
   tint = mix(.89*grass,vec3(.96,1.,.67),(.08+.78*s*s)*pos.y);
+  // A blade leaning into the shadow may still catch light at its tip.
+  vec3 light = meadowLight(info.xy+vec2(lens*pos.z*s*sin(angle)/z,-10.*s),grass);
+  tint *= mix(light,vec3(1),.66*s*s);
+  v.x = sign(pos.x);
+  v.y = 1.-light.r;
   return root;
 }
 
@@ -164,7 +217,7 @@ vec4 foreground() {
   float depth = p.y-ridge(p.x);
   float alpha = max(smoothstep(0.,12.,depth),leaf*smoothstep(-44.,-26.,depth));
   if (alpha < .025) discard;
-  c *= 1.+v.z*.055;
+  c *= meadowLight(p,c)*(1.+v.z*.055);
   return vec4(c,alpha);
 }
 
@@ -173,6 +226,9 @@ void main() {
   if (layer == SKY) outColor = vec4(sky(),1);
   if (layer == SEA) outColor = vec4(sea(),1);
   if (layer == HILL) outColor = foreground();
-  if (layer == GRASS) outColor = vec4(tint,.34*smoothstep(0.,.36,v.z));
+  if (layer == GRASS) {
+    float alpha = (.34+.46*v.y)*smoothstep(0.,.36,v.z);
+    outColor = vec4(tint,alpha*(1.-.84*v.y*smoothstep(.23,1.,abs(v.x))));
+  }
 }
 `;

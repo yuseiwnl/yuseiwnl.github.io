@@ -25,3 +25,42 @@ Lock the standing Ragdoll's precise broad gentle head, intensely blue oval eyes,
 Sit softly upright, head level and aligned with body, two straight white forelegs and paws visible, folded hind legs, relaxed natural pose. Same seated pose rotated exactly in 90 degree steps. Tail rests curled along the cat's own LEFT haunch. TOP LEFT exact FRONT, tail visible to viewer right. TOP RIGHT exact LEFT profile, nose facing LEFT, tail along near thigh. BOTTOM LEFT straight REAR, tail sweeping to viewer LEFT, no visible face. BOTTOM RIGHT exact RIGHT profile, nose facing RIGHT, whole tail hidden on far side behind body, white haunch and rear paw fully visible, like the pose template. No tail visible in this last view.
 Square canvas, four complete well-separated full body drawings at equal scale, clear room above all ears and below paws, centered in their own quadrants. Plain soft blue background as image 1, no labels, no borders, no accessories, no collar, no long whisker strands, diffuse light, no floor line.
 ```
+
+## 毛の厚みを除いた形の参考資料
+
+[立ち姿の下地](body-standing.webp) · [座り姿の下地](body-seated.webp)
+
+上の2枚で、頭骨や胸郭、折りたたんだ脚、尻尾の芯の太さを判断する。仕上がりの輪郭は従来の四面図で確認する。生成した左右の図には差があるため、下地と被毛の境界は[実際のモデルを回して見るページ](../viewer.html)でも、「毛あり」と「下地だけ」を切り替えて確認する。ページはHTTPサーバー経由で開く。
+
+### 立ち姿の下地
+
+[立ち姿](standing.png)を指定した。
+
+```text
+Use case: identity-preserve. This input is the reference for one adult Ragdoll cat. Create a matching clean modeling sheet, same 4 views, as a guide for the underlying body geometry before long fur is groomed. Retain the same healthy, sturdy adult proportions, head and ear shapes, blue eyes, white inverted V and asymmetrical seal tortie bicolor point markings, left ear apricot and right ear dark brown, same leg placement and tail pose. Short, very close clipped coat all over, smooth contours on the chest, neck, belly, upper legs and tail, a slim natural cat tail following the centerline of the original tail. No mane, no ruff, no feathering, no fluffy cheeks or tufts. Keep a solid broad chest, natural muscular shoulders and haunches and a gentle waist, visible elbow and hock. Natural feline anatomy. Orthographic front, left side, back, right side in the identical grid and neutral light blue studio background. No shadows on floor, text, labels, collars or props.
+```
+
+### 座り姿の下地
+
+1枚目に[座り姿](seated.png)、2枚目に[立ち姿の下地](body-standing.webp)を指定した。
+
+```text
+Use case: identity-preserve. Create a square four-view modeling sheet of this same adult Ragdoll in a seated posture, before adding the long coat. Image 1 is the reference for the pose, layout, camera and face. Image 2 shows the exact short clipped coat for the body before the fur layer, match it. Maintain a full healthy cat anatomy and the blue eyes, ivory white and soft fawn and seal tortie bicolor markings, apricot on the cat's own left temple and ear only. Remove the mane, neck fluff, long hair at the haunches and feathering of the tail in all 4 views. Show the natural contours of the shoulders, rib cage, muscles, folded rear legs, hocks, large white paws and the slim tapered tail resting on the ground along the cat's own left hip. Square sheet, 4 equal sized cats in exactly orthographic front, left profile looking left, back, and right profile looking right. Keep original layout including which side the tail appears on. Soft blue empty background. No collars, text, props, labels or floor.
+```
+
+## Meshy 7.5で四足の下地を生成
+
+[立ち姿の下地](body-standing.webp)の4方向をPNGで個別に切り出した。前後脚、腹の下、尻尾と腿の間に隙間があり、立体を復元するときに部位を区別しやすい。座り姿の図は後から姿勢を決めるときに使った。
+
+| 入力順 | 左上の座標 (px) | 幅 × 高さ (px) |
+| --- | --- | --- |
+| 正面 | 40, 0 | 476 × 476 |
+| 左向き | 590, 0 | 824 × 476 |
+| 背面 | 42, 478 | 436 × 506 |
+| 右向き | 478, 478 | 842 × 506 |
+
+[生成したGLB原本](meshy-standing.glb) は Multi Image to 3D、`meshy-7.5`、リメッシュあり、三角形30,000面、テクスチャあり、追加のPBRマップなし。タスクIDは `01a28523-bd3c-76d4-aca2-1f873fdfdf03`。テクスチャの指示は次のとおり。
+
+```text
+One adult seal tortie bicolor Ragdoll cat standing naturally on four paws, exactly as in the four references. Smooth short close-clipped coat. Clean soft base color with no cast shadows. Sapphire blue eyes with dark pupils, soft pink nose. White inverted V rising between the eyes, dark chocolate mask with a warm apricot patch on the cat's own LEFT ear and temple only. White chest and all four legs, pale warm fawn mantle along back, slim deep chocolate seal tail. No long fur, fringe, collar or accessories.
+```

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0449a8">
   <title>Yusei — Portfolio</title>
-  <meta name="description" content="丘から海を眺める、Yuseiのポートフォリオ。">
+  <meta name="description" content="猫と一緒に海を眺める、Yuseiのポートフォリオ。">
   <link rel="icon" href="assets/mark.svg">
-  <link rel="preload" href="assets/background.webp" as="image">
+  <link rel="preload" href="assets/still.webp" as="image">
   <link rel="stylesheet" href="style.css">
   <script src="site.js" defer></script>
 </head>
@@ -15,8 +15,9 @@
   <main>
     <section class="hero" id="top" aria-label="海を見渡す丘">
       <div class="landscape">
-        <img src="assets/background.webp" fetchpriority="high" alt="青い海を見下ろす草の丘">
+        <img src="assets/still.webp" fetchpriority="high" alt="青い海を見下ろす丘に、ふさふさの尻尾のラグドールが座っている">
         <canvas hidden aria-hidden="true"></canvas>
+        <button class="pet" type="button" hidden aria-label="ラグドールをなでる"><span>なでる</span></button>
       </div>
       <header>
         <a class="logo" href="#top" aria-label="Yusei ホーム"><img src="assets/mark.svg" alt=""></a>
@@ -30,7 +31,10 @@
         <img src="assets/signature.svg" alt="Yusei">
       </h1>
       <div class="controls">
-        <div class="toggles" role="group" aria-label="アニメーション">
+        <div class="toggles" role="group" aria-label="音とアニメーション">
+          <button type="button" class="sound" hidden aria-label="猫の喉を鳴らす音" title="喉を鳴らす音をオンにする" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M11 4 5.5 9H2v6h3.5l5.5 5Z"/><path class="muted" d="m16 10 5 5m0-5-5 5"/><path class="audible" d="M15 8.4a5 5 0 0 1 0 7.2M18 5a9 9 0 0 1 0 14"/></svg>
+          </button>
           <button type="button" class="motion" hidden aria-label="風景の動きを止める" title="風景の動きを止める">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14m8-14v14"/></svg>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 12 8-12 8Z"/></svg>

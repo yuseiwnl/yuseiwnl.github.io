@@ -42,16 +42,20 @@ function meadow() {
   let seed = 191;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const vertices = [], indices = [];
-  for (let n = 0; n < 650; n++) {
-    const base = random()*WIDTH;
-    const ground = 839 - base * .1 + random() * 279;
-    if (ground > 1020 || (base > 1020 && base < 1370 && ground < 832)) continue;
+  for (let n = 0; n < 694; n++) {
+    const close = n >= 650;
+    const base = close ? 1087+random()*275 : random()*WIDTH;
+    // Follow the slope and leave room for the curve of the resting tail.
+    const ground = close
+      ? 779 - .087 * (base - 1200) + 18 * clamp(1 - Math.abs(base - 1220) / 100) + random() * 18
+      : 839 - base * .1 + random() * 279;
+    if (ground > 1020 || (!close && base > 1020 && base < 1370 && ground < 832)) continue;
     if ((base > 1360 || base < 290) && random() < .6) continue;
-    const glow = .13 + .8 * random() ** 2, length = .032+random()*.055;
+    const glow = .13 + .8 * random() ** 2, length = close ? .052+random()*.048 : .032+random()*.055;
     for (let j = 0; j < 5; j++) {
       const x = base + random() * 23, y = ground + random() * 12;
       const height = length * (.64 + .56 * random());
-      const angle = random() * .76 - .29, width = .0008 + .003 * random();
+      const angle = random() * .76 - .29, width = (.0008 + .003 * random()) * (close ? 1.65 : 1);
       for (let i = 0; i <= 5; i++) {
         const a = vertices.length / 7;
         for (const side of [-1, 1]) vertices.push(width * side, glow, height, x, y, i / 5, angle);

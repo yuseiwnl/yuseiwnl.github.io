@@ -1,14 +1,18 @@
 import { framing } from './camera.js';
 import { loadScene, makeRenderer } from './renderer.js';
+import { createPurr } from './purr.js';
 
 export function createScene(hero) {
   const canvas = hero.querySelector('canvas');
   const still = hero.querySelector('.landscape img');
   const toggle = hero.querySelector('.motion');
+  const pet = hero.querySelector('.pet');
+  const sound = hero.querySelector('.sound');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'low-power' });
   if (!gl) return showStill();
 
+  const purr = createPurr(sound);
   let renderer,
     loading = false,
     failed = false;
@@ -21,6 +25,18 @@ export function createScene(hero) {
     targetX = 0,
     targetY = 0;
   const eye = [0, 0];
+  let pointer = null,
+    pending = null,
+    audioActive = false;
+
+  function point(event) {
+    // The canvas is hidden, without a size, until the first frame is drawn.
+    const bounds = canvas.parentElement.getBoundingClientRect();
+    return [
+      ((event.clientX - bounds.left) / bounds.width - crop[2]) / crop[0],
+      ((event.clientY - bounds.top) / bounds.height - crop[3]) / crop[1]
+    ];
+  }
 
   function showStill() {
     canvas.hidden = true;
@@ -38,6 +54,11 @@ export function createScene(hero) {
     const style = getComputedStyle(still);
     const [x, y] = style.objectPosition.split(' ').map(parseFloat);
     crop = framing(w, h, x / 100, y / 100, parseFloat(style.getPropertyValue('--zoom')));
+    // Only this clipped area takes touch drags. The page keeps the rest.
+    pet.style.left = (crop[2] + crop[0] * 1030) * 100 + '%';
+    pet.style.top = (crop[3] + crop[1] * 402) * 100 + '%';
+    pet.style.width = crop[0] * 430 * 100 + '%';
+    pet.style.height = crop[1] * 410 * 100 + '%';
   }
 
   function tick(now) {
@@ -50,20 +71,22 @@ export function createScene(hero) {
     const dt = previous ? Math.min((now - previous) / 1000, 0.08) : 0;
     previous = now;
     animate(dt);
-    render();
+    const happy = render(dt);
+    if (audioActive) purr.update(happy);
     canvas.hidden = false;
     frame = requestAnimationFrame(tick);
   }
 
   function animate(dt) {
     seconds += dt;
+    if (pending) applyStroke(pending);
     const ease = 1 - Math.exp(-4 * dt);
     eye[0] += (targetX - eye[0]) * ease;
     eye[1] += (targetY - eye[1]) * ease;
   }
 
-  function render() {
-    renderer.draw(seconds, eye, crop);
+  function render(dt) {
+    return renderer.draw(seconds, eye, crop, dt, 2);
   }
 
   async function start() {
@@ -73,7 +96,7 @@ export function createScene(hero) {
       if (!gl.isContextLost()) {
         renderer = makeRenderer(gl, assets);
         resize();
-        render();
+        render(0);
         if (gl.getError() !== gl.NO_ERROR) throw new Error('Scene rendering failed');
       }
     } catch (error) {
@@ -87,12 +110,31 @@ export function createScene(hero) {
     }
   }
 
+  function release(event) {
+    if (event && pointer !== event.pointerId) return;
+    if (pending && event?.type === 'pointerup') applyStroke(pending);
+    pending = null;
+    if (pointer !== null && pet.hasPointerCapture(pointer)) pet.releasePointerCapture(pointer);
+    pointer = null;
+    renderer?.cat.release();
+  }
+
+  function disengage() {
+    release();
+    audioActive = false;
+    purr.stop();
+  }
+
   function sync() {
     toggle.hidden = failed || gl.isContextLost();
     toggle.classList.toggle('paused', paused);
     toggle.title = paused ? '風景を再生する' : '風景の動きを止める';
     toggle.setAttribute('aria-label', toggle.title);
-    if (toggle.hidden || paused || !visible || document.hidden) {
+    const stopped = toggle.hidden || paused || !visible || document.hidden;
+    pet.hidden = stopped || !renderer;
+    sound.hidden = pet.hidden || !purr.supported;
+    if (stopped) {
+      disengage();
       cancelAnimationFrame(frame);
       previous = frame = 0;
     } else if (renderer && !frame) {
@@ -120,7 +162,7 @@ export function createScene(hero) {
     if (!renderer) return;
     resize();
     // Resizing clears the canvas right before it is shown, so draw it again now.
-    if (!canvas.hidden) render();
+    if (!canvas.hidden) render(0);
   }).observe(canvas.parentElement);
 
   canvas.addEventListener('webglcontextlost', event => {
@@ -134,8 +176,57 @@ export function createScene(hero) {
     sync();
   });
 
+  function applyStroke(event) {
+    pending = null;
+    const [x, y] = point(event);
+    const hit = renderer.cat.pick(x, y, eye);
+    if (!hit) {
+      renderer.cat.release();
+      return;
+    }
+    const held = pointer === event.pointerId;
+    const pressure = event.pointerType === 'pen' ? 0.6 + 0.4 * event.pressure : 1;
+    renderer.cat.touch(hit, held ? pressure : 0.5, held);
+    audioActive = true;
+  }
+  pet.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || pet.hidden) return;
+    // A mouse can already stroke the coat by hovering.
+    if (event.pointerType === 'mouse') return;
+    pointer = event.pointerId;
+    pet.setPointerCapture(pointer);
+    applyStroke(event);
+  });
+  pet.addEventListener('pointermove', event => {
+    if (!event.isPrimary || pet.hidden) return;
+    // Queued, so that a drag picks at most once a frame.
+    if (pointer === event.pointerId || (pointer === null && event.pointerType === 'mouse')) pending = event;
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    pet.addEventListener(type, release);
+  }
+  window.addEventListener('blur', disengage);
+  sound.addEventListener('click', () => {
+    audioActive = false;
+  });
+  pet.addEventListener('click', event => {
+    // Keyboard and assistive technology users get a short stroke.
+    if (pet.hidden || event.detail) return;
+    audioActive = true;
+    for (const [x, y] of [
+      [1230, 550],
+      [1241, 574],
+      [1254, 598],
+      [1268, 622]
+    ]) {
+      const hit = renderer.cat.pick(x, y, eye);
+      if (hit) renderer.cat.touch(hit, 1, true);
+    }
+    release();
+  });
+
   hero.addEventListener('pointermove', event => {
-    if (!renderer || paused || event.pointerType !== 'mouse') return;
+    if (!renderer || paused || pointer !== null || event.pointerType !== 'mouse') return;
     const bounds = hero.getBoundingClientRect();
     targetX = 0.028 * ((2 * (event.clientX - bounds.left)) / bounds.width - 1);
     targetY = 0.01 * ((2 * (event.clientY - bounds.top)) / bounds.height - 1);
