@@ -4,5 +4,10 @@ const hero = document.querySelector('.hero');
 if (location.protocol !== 'file:') {
   import('./landscape/scene.js')
     .then(({ createScene }) => createScene(hero))
-    .catch(error => console.warn('Using still artwork', error));
+    .catch(error => {
+      hero.classList.add('drawn');
+      console.warn('Using still artwork', error);
+    });
+} else {
+  hero.classList.add('drawn');
 }

@@ -1,5 +1,6 @@
 import { framing } from './camera.js';
 import { loadScene, makeRenderer } from './renderer.js';
+import { createDrawing } from './drawing.js';
 import { createPace } from './pace.js';
 import { createPurr } from './purr.js';
 
@@ -13,8 +14,17 @@ export function createScene(hero) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'low-power' });
   if (!gl) return showStill();
 
+  if (document.hidden) {
+    // A tab in the background saves the drawing for the first look.
+    const countdowns = hero.getAnimations({ subtree: true });
+    countdowns.forEach(countdown => countdown.pause());
+    const resume = () => countdowns.forEach(countdown => countdown.play());
+    document.addEventListener('visibilitychange', resume, { once: true });
+  }
+
   const purr = createPurr(sound);
   let renderer,
+    drawing,
     loading = false,
     failed = false;
   let visible = false,
@@ -42,6 +52,7 @@ export function createScene(hero) {
 
   function showStill() {
     canvas.hidden = true;
+    hero.classList.add('drawn');
   }
 
   function resize() {
@@ -72,7 +83,7 @@ export function createScene(hero) {
     frame = 0;
     const dt = previous ? Math.min((now - previous) / 1000, 0.08) : 0;
     previous = now;
-    animate(dt);
+    if (!drawing) animate(dt);
     const happy = render(dt);
     if (audioActive) purr.update(happy);
     canvas.hidden = false;
@@ -89,13 +100,37 @@ export function createScene(hero) {
   }
 
   function render(dt) {
+    if (drawing) return drawing.draw(dt, crop);
     return renderer.draw(seconds, eye, crop, dt, pace.level.quality);
+  }
+
+  // Draws the still while the scene loads, unless it is already on the page.
+  async function drawStill() {
+    if (getComputedStyle(still).opacity === '1') return;
+    try {
+      await new Promise(done => {
+        drawing = createDrawing(gl, still, done);
+        resize();
+        sync();
+      });
+    } catch (error) {
+      showStill();
+      console.warn('Showing the still at once', error);
+    }
+  }
+
+  function endDrawing() {
+    drawing?.remove();
+    drawing = null;
   }
 
   async function start() {
     loading = true;
     try {
-      const assets = await loadScene(gl);
+      // The still loads first, so that the drawing can begin.
+      await still.decode().catch(() => {});
+      const [assets] = await Promise.all([loadScene(gl), drawStill()]);
+      endDrawing();
       if (!gl.isContextLost()) {
         renderer = makeRenderer(gl, assets);
         resize();
@@ -105,6 +140,7 @@ export function createScene(hero) {
     } catch (error) {
       failed = true;
       renderer = null;
+      endDrawing();
       showStill();
       console.warn('Using still artwork', error);
     } finally {
@@ -140,7 +176,12 @@ export function createScene(hero) {
       disengage();
       cancelAnimationFrame(frame);
       previous = frame = 0;
-    } else if (renderer && !frame) {
+      // Don't leave the picture half drawn.
+      if (!renderer && (paused || toggle.hidden)) {
+        endDrawing();
+        showStill();
+      }
+    } else if ((renderer || drawing) && !frame) {
       frame = requestAnimationFrame(tick);
     } else if (!renderer && !loading) {
       start();
@@ -162,7 +203,7 @@ export function createScene(hero) {
     sync();
   }).observe(hero);
   new ResizeObserver(() => {
-    if (!renderer) return;
+    if (!renderer && !drawing) return;
     resize();
     // Resizing clears the canvas right before it is shown, so draw it again now.
     if (!canvas.hidden) render(0);
