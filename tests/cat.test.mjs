@@ -589,3 +589,158 @@ test('sound needs opt-in and sustained contact, fades on release and stops on mu
   assert.equal(stops, 2);
   assert.equal(level, 0);
 });
+
+// Radians that the head is lower than at rest.
+function bow(pose, rest) {
+  const [a, b] = [pose, rest].map(p => {
+    const head = boneMatrix(p, 'Head');
+    return Math.atan2(head[9], Math.hypot(head[8], head[10]));
+  });
+  return a - b;
+}
+
+const crown = { part: 5, p: [0, 1.1, 0.3] };
+
+test('petting the head bows it until the hand is gone, and petting elsewhere leaves it up', () => {
+  for (const [x, y, part, bows] of [
+    [1210, 460, 7, true],
+    [1230, 480, 5, true],
+    [1205, 505, 6, true],
+    [1225, 545, 1, false],
+    [1250, 610, 0, false],
+    [1180, 756, 4, false]
+  ]) {
+    for (const held of [false, true]) {
+      const cat = createRig(model, () => 0.999);
+      const hit = cat.pick(x, y, eye);
+      assert.equal(hit.part, part);
+      let pose;
+      for (let i = 1; i <= 30; i++) {
+        cat.touch(hit, held ? 1 : 0.5, held);
+        pose = cat.pose(i / 30, 1 / 30);
+      }
+      const angle = bow(pose, resting(1));
+      assert.ok(
+        bows ? angle > 0.3 && angle < 0.45 : Math.abs(angle) < 0.05,
+        angle + ' rad with a hand on part ' + part
+      );
+      cat.release();
+      near(bow(playUntil(cat, 1, 4), resting(4)), 0, 0.02);
+    }
+  }
+});
+
+test('the head comes up again under a finger that slides on to the back', () => {
+  const cat = createRig(model, () => 0.999);
+  cat.touch(crown, 1, true);
+  assert.ok(bow(playUntil(cat, 0, 2), resting(2)) > 0.3);
+  cat.touch(cat.pick(1250, 610, eye), 1, true);
+  assert.ok(bow(playUntil(cat, 2, 5), resting(5)) < 0.1);
+});
+
+test('the head stays down under a mouse that moves around its edge', () => {
+  for (const path of [
+    // To and fro over the ears, between the face and the back of the head.
+    t => [1230 - 55 * Math.cos(1.5 * t), 480 - 42 * Math.abs(Math.sin(1.5 * t))],
+    // Level with the chin.
+    t => [1265 + 6 * Math.cos(6 * t), 523]
+  ]) {
+    const [cat, untouched] = [0, 1].map(() => createRig(model, () => 0.999));
+    for (let i = 1; i <= 120; i++) {
+      const [x, y] = path(i / 30);
+      const hit = cat.pick(x, y, eye);
+      if (hit) cat.touch(hit, 0.5);
+      else cat.release();
+      const angle = bow(cat.pose(i / 30, 1 / 30), untouched.pose(i / 30, 1 / 30));
+      assert.ok(i < 30 || angle > 0.3, angle + ' rad with the mouse at ' + [x, y]);
+    }
+  }
+});
+
+test('the head bows gently and stays down between two strokes at any frame rate', () => {
+  for (const hz of [30, 60, 120]) {
+    const [cat, untouched] = [0, 1].map(() => createRig(model, () => 0.999));
+    const angles = [0];
+    for (let i = 1; i <= 5 * hz; i++) {
+      // Half a second passes between strokes.
+      if (i % hz < hz / 2) cat.touch(crown, 0.5);
+      angles.push(bow(cat.pose(i / hz, 1 / hz), untouched.pose(i / hz, 1 / hz)));
+    }
+    const speeds = angles.slice(1).map((angle, i) => Math.abs(angle - angles[i]) * hz);
+    assert.ok(speeds[0] < 0.5 * Math.max(...speeds), 'jerk at ' + hz + ' Hz');
+    const down = angles.slice(1.5 * hz);
+    assert.ok(Math.max(...down) - Math.min(...down) < 0.05, 'the head bobs at ' + hz + ' Hz');
+  }
+});
+
+// The quaternion and dual part that the shader blends for a point of the coat.
+function blend(duals, joints, weights) {
+  const q = new Float64Array(8),
+    first = 8 * joints[0];
+  joints.forEach((joint, k) => {
+    let same = 0;
+    for (let n = 0; n < 4; n++) same += duals[first + n] * duals[8 * joint + n];
+    for (let n = 0; n < 8; n++) q[n] += (same < 0 ? -1 : 1) * weights[k] * duals[8 * joint + n];
+  });
+  const length = Math.hypot(...q.subarray(0, 4));
+  return q.map(v => v / length);
+}
+
+// Counts the locks of the ruff that reach more than limit under the skin.
+function sunkenLocks({ duals, size, breath }, limit) {
+  const { P, N, J, W, coat, inhale, guides } = model;
+  const axes = [0, 1, 2],
+    cell = 0.05 * size,
+    skin = new Map();
+  for (let v = 0, j = 0; v < P.length; v += 3, j += 4) {
+    // The legs, the haunches, the eyes and the whiskers are out of reach.
+    if (P[v + 1] < 0.4 || coat[v + 2] > 7) continue;
+    const q = blend(duals, J.subarray(j, j + 4), W.subarray(j, j + 4));
+    const rest = axes.map(k => size * (P[v + k] + breath * inhale[v + k]));
+    const p = transform(q, rest),
+      n = transform([...q.subarray(0, 4), 0, 0, 0, 0], N.subarray(v, v + 3));
+    const key = p.map(x => Math.floor(x / cell)).join();
+    if (!skin.has(key)) skin.set(key, []);
+    skin.get(key).push([p, n]);
+  }
+  function depth(p) {
+    const [x, y, z] = p.map(v => Math.floor(v / cell) - 1);
+    let nearest = Infinity,
+      below = 0;
+    for (let i = 0; i < 27; i++) {
+      const key = [x + (i % 3), y + (Math.floor(i / 3) % 3), z + Math.floor(i / 9)].join();
+      for (const [s, n] of skin.get(key) ?? []) {
+        const a = s[0] - p[0],
+          b = s[1] - p[1],
+          c = s[2] - p[2];
+        const distance = a * a + b * b + c * c;
+        if (distance > nearest) continue;
+        nearest = distance;
+        below = a * n[0] + b * n[1] + c * n[2];
+      }
+    }
+    return below / size;
+  }
+  const data = new DataView(guides.buffer, guides.byteOffset, guides.byteLength);
+  let count = 0;
+  for (let i = 0; i < guides.length; i += 64) {
+    if (guides[i + 39] !== 1) continue;
+    const q = blend(duals, guides.subarray(i + 44, i + 48), guides.subarray(i + 48, i + 52));
+    const root = axes.map(k => data.getFloat32(i + 4 * k, true) + breath * data.getFloat32(i + 52 + 4 * k, true));
+    const sunk = [12, 18, 24, 30].some(offset => {
+      const p = root.map((v, k) => size * (v + (0.4 * data.getInt16(i + offset + 2 * k, true)) / 32767));
+      return depth(transform(q, p)) > limit;
+    });
+    if (sunk) count++;
+  }
+  return count;
+}
+
+test('the ruff lies on the back while the cat sits still and while it bows', () => {
+  for (const petted of [false, true]) {
+    const cat = createRig(model, () => 0.999);
+    if (petted) cat.touch(crown, 1, true);
+    const count = sunkenLocks(playUntil(cat, 0, 2), 0.03);
+    assert.ok(count < 5, count + ' locks sink into the skin' + (petted ? ' of the petted cat' : ''));
+  }
+});

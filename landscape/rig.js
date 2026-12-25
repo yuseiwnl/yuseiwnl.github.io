@@ -166,7 +166,13 @@ export function createRig(model, random = Math.random) {
   let breath = 0,
     blink = 0;
 
-  const leanTo = spring();
+  const leanTo = spring(),
+    nodTo = spring();
+
+  // The head bows to a hand above the chin and stays down between strokes.
+  let onHead = false,
+    lastHead = -20;
+  const bowing = () => time - lastHead <= 0.65;
 
   function touch(hit, force, down = false) {
     const { p, part } = hit;
@@ -177,6 +183,9 @@ export function createRig(model, random = Math.random) {
       earSide = Math.sign(p[0]);
     }
     if (part === 6) cheekSide = Math.sign(p[0]);
+    // Bowing slides some of the nape under the hand.
+    onHead = p[1] > (bowing() ? 0.78 : 0.85);
+    if (onHead) lastHead = time;
     // Crossing from an ear to the back starts a new stroke.
     const connected = last && length < 0.25;
     travel = connected ? travel + length : 0;
@@ -232,6 +241,8 @@ export function createRig(model, random = Math.random) {
     if (held) trust = min(1, trust + dt * 0.21);
     else if (time - lastContact > 0.65) trust *= exp(-dt * 1.45);
     const lean = leanTo(cheekSide * pressure[6], 14, dt);
+    if (held && onHead) lastHead = time;
+    const nod = nodTo(bowing() ? 1 : 0, 5, dt);
 
     for (let i = 0; i < pressure.length; i++) {
       response[i] += (pressure[i] - response[i]) * (1 - exp(-dt * 6.8));
@@ -257,7 +268,7 @@ export function createRig(model, random = Math.random) {
     const squint = happy * (0.67 + 0.3 * sin(2.18 * time)) + head * 0.53 + chin * 0.45;
     blink = clamp(max(slowBlink, squint, 0.9 * chinUp));
     const turn = 0.38 + 0.064 * sin(0.55 * time);
-    const dip = 0.036 * sin(time * 0.99) + 0.077 * happy;
+    const dip = 0.36 * nod + 0.036 * sin(time * 0.99) + 0.077 * happy;
     const twitch = side => {
       const d = (time % (side === 1 ? 11.5 : 8.1)) - (side === 1 ? 4.8 : 1.7);
       const t = side === earSide ? time - earTime : -1;
@@ -285,7 +296,7 @@ export function createRig(model, random = Math.random) {
       } else if (name === 'Neck') {
         rotate(matrix, ...center, 1, turn * 0.34);
         rotate(matrix, ...center, 0, dip * 0.31 - 0.06 * reach);
-        matrix[13] -= 0.007 * back + 0.0035 * inhale + 0.014 * reach;
+        matrix[13] += 0.012 * nod - 0.007 * back - 0.0035 * inhale - 0.014 * reach;
       } else if (name === 'Head') {
         rotate(matrix, ...center, 1, turn * 0.66);
         rotate(matrix, ...center, 0, dip * 0.69 - 0.035 - 0.18 * chinUp);
@@ -337,7 +348,9 @@ export function createRig(model, random = Math.random) {
   }
 
   function pick(x, y, eye) {
-    return hitSurface(x, y, eye, breath, blink);
+    const hit = hitSurface(x, y, eye, breath, blink);
+    // A bowed head can slip out from under the hand, so look lower too.
+    return hit || !bowing() ? hit : hitSurface(x, y + 30, eye, breath, blink);
   }
 
   pose(0);
