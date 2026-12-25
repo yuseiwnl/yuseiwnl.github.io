@@ -1,5 +1,6 @@
 import { framing } from './camera.js';
 import { loadScene, makeRenderer } from './renderer.js';
+import { createPace } from './pace.js';
 import { createPurr } from './purr.js';
 
 export function createScene(hero) {
@@ -25,6 +26,7 @@ export function createScene(hero) {
     targetX = 0,
     targetY = 0;
   const eye = [0, 0];
+  const pace = createPace(matchMedia('(pointer: coarse)').matches);
   let pointer = null,
     pending = null,
     audioActive = false;
@@ -45,7 +47,7 @@ export function createScene(hero) {
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas.parentElement;
     if (!w || !h) return;
-    const ratio = Math.min(devicePixelRatio, Math.sqrt((3840 * 2160) / (w * h)));
+    const ratio = Math.min(devicePixelRatio, Math.sqrt(pace.level.pixels / (w * h)));
     const width = Math.round(w * ratio);
     const height = Math.round(h * ratio);
     if (canvas.width !== width) canvas.width = width;
@@ -83,10 +85,11 @@ export function createScene(hero) {
     const ease = 1 - Math.exp(-4 * dt);
     eye[0] += (targetX - eye[0]) * ease;
     eye[1] += (targetY - eye[1]) * ease;
+    if (pace.step(dt, canvas.width * canvas.height)) resize();
   }
 
   function render(dt) {
-    return renderer.draw(seconds, eye, crop, dt, 2);
+    return renderer.draw(seconds, eye, crop, dt, pace.level.quality);
   }
 
   async function start() {
