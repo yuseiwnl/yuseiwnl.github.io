@@ -3,10 +3,12 @@ import { loadScene, makeRenderer } from './renderer.js';
 import { createDrawing } from './drawing.js';
 import { createPace } from './pace.js';
 import { createPurr } from './purr.js';
+import { createSignature } from './signature.js';
 
 export function createScene(hero) {
   const canvas = hero.querySelector('canvas');
   const still = hero.querySelector('.landscape img');
+  const name = createSignature(hero.querySelector('h1 img'));
   const toggle = hero.querySelector('.motion');
   const pet = hero.querySelector('.pet');
   const sound = hero.querySelector('.sound');
@@ -53,6 +55,7 @@ export function createScene(hero) {
   function showStill() {
     canvas.hidden = true;
     hero.classList.add('drawn');
+    name.finish();
   }
 
   function resize() {
@@ -110,6 +113,7 @@ export function createScene(hero) {
     try {
       await new Promise(done => {
         drawing = createDrawing(gl, still, done);
+        name.begin();
         resize();
         sync();
       });
@@ -127,9 +131,12 @@ export function createScene(hero) {
   async function start() {
     loading = true;
     try {
-      // The still loads first, so that the drawing can begin.
+      // The still loads first, so that the drawing can begin. The name doesn't wait for long.
+      const slow = setTimeout(name.begin, 700);
       await still.decode().catch(() => {});
-      const [assets] = await Promise.all([loadScene(gl), drawStill()]);
+      clearTimeout(slow);
+      // Preparing the drawing stops the page for a moment, so the pen finishes its letter first.
+      const [assets] = await Promise.all([loadScene(gl), name.lift().then(drawStill)]);
       endDrawing();
       if (!gl.isContextLost()) {
         renderer = makeRenderer(gl, assets);

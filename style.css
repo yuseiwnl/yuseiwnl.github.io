@@ -51,9 +51,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: roun
   object-position: 75% 68%;
   transform: scale(var(--zoom));
 }
-/* scene.js draws the still on the canvas. If that takes too long, show it anyway. */
+/* scene.js draws the still and writes the name. If that takes too long, show them anyway. */
 @media (scripting) and (prefers-reduced-motion: no-preference) {
-  .hero:not(.drawn) .landscape img { animation: undrawn 5s }
+  .hero:not(.drawn) :is(.landscape, h1) img { animation: undrawn 5s }
 }
 @keyframes undrawn { from, to { opacity: 0 } }
 .landscape canvas { position: absolute; inset: 0; width: 100%; height: 100% }
