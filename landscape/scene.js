@@ -2,7 +2,7 @@ import { framing, settle } from './camera.js';
 import { decode, download, loadScene, makeRenderer } from './renderer.js';
 import { compileDrawing, createDrawing } from './drawing.js';
 import { createPace } from './pace.js';
-import { createPurr } from './purr.js';
+import { createSound } from './sound.js';
 import { createSignature } from './signature.js';
 
 export function createScene(hero) {
@@ -11,9 +11,16 @@ export function createScene(hero) {
   const name = createSignature(hero.querySelector('h1 img'));
   const toggle = hero.querySelector('.motion');
   const pet = hero.querySelector('.pet');
-  const sound = hero.querySelector('.sound');
+  const speaker = hero.querySelector('.sound');
+  const sound = createSound(speaker);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'low-power' });
+  let visible = false;
+  document.addEventListener('visibilitychange', sync);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  }).observe(hero);
   if (!gl) return showStill();
 
   if (document.hidden) {
@@ -24,14 +31,12 @@ export function createScene(hero) {
     document.addEventListener('visibilitychange', resume, { once: true });
   }
 
-  const purr = createPurr(sound);
   let renderer,
     drawing,
     loading = false,
     lost = false,
     failed = false;
-  let visible = false,
-    paused = reduced.matches;
+  let paused = reduced.matches;
   let seconds = 0,
     awake = 0,
     follow = 0,
@@ -45,7 +50,7 @@ export function createScene(hero) {
   const pace = createPace(matchMedia('(pointer: coarse)').matches);
   let pointer = null,
     pending = null,
-    audioActive = false;
+    petting = false;
 
   function point(event) {
     // The canvas is hidden, without a size, until the first frame is drawn.
@@ -93,7 +98,7 @@ export function createScene(hero) {
     previous = now;
     if (renderer) animate(dt);
     const happy = render(dt);
-    if (audioActive) purr.update(happy);
+    if (petting) sound.updatePurr(happy);
     canvas.hidden = false;
     // sync() may already have asked for the next frame.
     frame ||= requestAnimationFrame(tick);
@@ -206,20 +211,20 @@ export function createScene(hero) {
 
   function disengage() {
     release();
-    audioActive = false;
-    purr.stop();
+    petting = false;
+    sound.stopPurr();
   }
 
   function sync() {
+    // The waves also play over a still picture.
+    sound.setVisible(visible && !document.hidden);
+    if (!gl) return;
     toggle.hidden = failed || gl.isContextLost();
     toggle.classList.toggle('paused', paused);
     toggle.title = paused ? '風景を再生する' : '風景の動きを止める';
     toggle.setAttribute('aria-label', toggle.title);
     const stopped = toggle.hidden || paused || !visible || document.hidden;
     pet.hidden = stopped || !renderer || !!drawing;
-    // It keeps its place while there is no cat to hear, so that the other button stays put.
-    sound.hidden = toggle.hidden || !purr.supported;
-    sound.disabled = pet.hidden;
     if (stopped) {
       disengage();
       cancelAnimationFrame(frame);
@@ -248,11 +253,6 @@ export function createScene(hero) {
     if (paused) showStill();
     sync();
   });
-  document.addEventListener('visibilitychange', sync);
-  new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    sync();
-  }).observe(hero);
   new ResizeObserver(() => {
     if (!renderer && !drawing) return;
     resize();
@@ -283,7 +283,7 @@ export function createScene(hero) {
     const held = pointer === event.pointerId;
     const pressure = event.pointerType === 'pen' ? 0.6 + 0.4 * event.pressure : 1;
     renderer.cat.touch(hit, held ? pressure : 0.5, held);
-    audioActive = true;
+    petting = true;
   }
   pet.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0 || pet.hidden) return;
@@ -306,13 +306,13 @@ export function createScene(hero) {
     if (pointer === null && event.pointerType === 'mouse') release();
   });
   window.addEventListener('blur', disengage);
-  sound.addEventListener('click', () => {
-    audioActive = false;
+  speaker.addEventListener('click', () => {
+    petting = false;
   });
   pet.addEventListener('click', event => {
     // Keyboard and assistive technology users get a short stroke.
     if (pet.hidden || event.detail) return;
-    audioActive = true;
+    petting = true;
     for (const [x, y] of [
       [1230, 550],
       [1241, 574],

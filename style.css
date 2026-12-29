@@ -148,14 +148,13 @@ h1 img { aspect-ratio: 407/178; transform: rotate(-6deg) }
   display: grid;
   place-items: center;
   border-radius: 50%;
-  transition: background .15s, opacity .3s;
+  transition: background .15s;
 }
 .toggles button[hidden], .motion:not(.paused) svg:last-child, .motion.paused svg:first-child,
 .sound[aria-pressed=false] .audible, .sound[aria-pressed=true] .muted { display: none }
 .toggles .sound svg { width: 19px; height: 19px }
 .motion svg { width: 17px; height: 17px; stroke-width: 2.4 }
-.toggles button:enabled:hover { background: #ffffff29 }
-.toggles button:disabled { opacity: .4; cursor: default }
+.toggles button:hover { background: #ffffff29 }
 .toggles:not(:has(button:not([hidden]))) { display: none }
 @media (min-aspect-ratio: 2/1) {
   .landscape img { object-position: 75% 76% }

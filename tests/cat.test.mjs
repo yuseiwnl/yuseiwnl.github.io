@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { artworkWidth, artworkHeight, framing, width, height } from '../landscape/camera.js';
 import { readRagdoll } from '../landscape/model.js';
-import { createPurr } from '../landscape/purr.js';
+import { createSound } from '../landscape/sound.js';
 import { createRig } from '../landscape/rig.js';
 
 function read(file) {
@@ -525,33 +525,35 @@ test('the still is a 4K WebP, and phones and the scene get smaller pictures', ()
   }
 });
 
-test('sound needs opt-in and sustained contact, fades on release and stops on mute', async () => {
-  let created = 0,
-    starts = 0,
-    stops = 0,
-    level = 0,
-    click,
-    samples;
+function soundTest(load) {
+  const sea = {};
+  const audio = { created: 0, waves: 0, starts: 0, stops: 0 };
   class Context {
     constructor() {
-      created++;
+      audio.created++;
+      audio.context = this;
     }
     sampleRate = 44100;
     currentTime = 0;
     state = 'running';
-    async resume() {}
+    async resume() {
+      this.state = 'running';
+    }
     createBuffer(channels, length) {
       assert.equal(channels, 1);
-      samples = new Float32Array(length);
-      return { getChannelData: () => samples };
+      audio.samples = new Float32Array(length);
+      return { getChannelData: () => audio.samples };
     }
     createBufferSource() {
       return {
         start() {
-          starts++;
+          assert.equal(this.loop, true);
+          if (this.buffer === sea) audio.waves++;
+          else audio.starts++;
         },
         stop() {
-          stops++;
+          if (this.buffer === sea) audio.waves--;
+          else audio.stops++;
         },
         connect: dest => dest
       };
@@ -560,7 +562,7 @@ test('sound needs opt-in and sustained contact, fades on release and stops on mu
       return {
         gain: {
           setTargetAtTime(v) {
-            level = v;
+            audio.level = v;
           }
         },
         connect() {}
@@ -569,34 +571,97 @@ test('sound needs opt-in and sustained contact, fades on release and stops on mu
   }
   const button = {
     addEventListener(_, listener) {
-      click = listener;
+      this.click = listener;
     },
     setAttribute(name, value) {
       this[name] = value;
     }
   };
-  const sound = createPurr(button, Context);
-  sound.update(1);
-  assert.equal(created, 0);
-  await click();
+  const sound = createSound(button, Context, async () => {
+    await load?.();
+    return sea;
+  });
+  sound.setVisible(true);
+  return { audio, button, sound };
+}
+
+test('the sea starts on opt-in, the cat purrs on contact and mute stops both', async () => {
+  const { audio, button, sound } = soundTest();
+  sound.updatePurr(1);
+  assert.equal(audio.created, 0);
+  await button.click();
   assert.equal(button['aria-pressed'], 'true');
-  sound.update(0.1);
-  assert.equal(starts, 0);
-  sound.update(0.95);
-  sound.update(0.96);
-  assert.equal(starts, 1);
-  assert.ok(level > 0 && level < 0.15 && samples.every(Number.isFinite));
+  assert.equal(audio.waves, 1);
+  assert.equal(audio.level, 0.45);
+  sound.updatePurr(0.1);
+  assert.equal(audio.starts, 0);
+  sound.updatePurr(0.95);
+  sound.updatePurr(0.96);
+  assert.equal(audio.starts, 1);
+  const { samples } = audio;
+  assert.ok(audio.level > 0 && audio.level < 0.15 && samples.every(Number.isFinite));
   assert.ok(samples.some(v => v > 0.1));
   near(samples[0], 0);
   near(samples.at(-1), 0);
-  sound.update(0);
-  assert.equal(stops, 1);
-  assert.equal(level, 0);
-  sound.update(0.9);
-  await click();
+  sound.updatePurr(0);
+  assert.equal(audio.stops, 1);
+  assert.equal(audio.level, 0);
+  assert.equal(audio.waves, 1);
+  sound.updatePurr(0.9);
+  await button.click();
   assert.equal(button['aria-pressed'], 'false');
-  assert.equal(stops, 2);
-  assert.equal(level, 0);
+  assert.equal(audio.stops, 2);
+  assert.equal(audio.level, 0);
+  assert.equal(audio.waves, 0);
+});
+
+test('returning to the scene resumes only the waves', async () => {
+  const { audio, button, sound } = soundTest();
+  await button.click();
+  sound.updatePurr(0.9);
+  sound.setVisible(false);
+  assert.equal(audio.waves, 0);
+  assert.equal(audio.stops, 1);
+  sound.setVisible(true);
+  sound.setVisible(true);
+  assert.equal(audio.waves, 1);
+  assert.equal(audio.created, 1);
+  assert.equal(audio.starts, 1);
+});
+
+test('returning to the scene resumes interrupted audio, unless it is muted', async () => {
+  const { audio, button, sound } = soundTest();
+  await button.click();
+  sound.setVisible(false);
+  audio.context.state = 'interrupted';
+  sound.setVisible(true);
+  assert.equal(audio.context.state, 'running');
+  await button.click();
+  audio.context.state = 'interrupted';
+  sound.setVisible(false);
+  sound.setVisible(true);
+  assert.equal(audio.context.state, 'interrupted');
+});
+
+test('muting during the sea download keeps it silent until the next opt-in', async () => {
+  let downloads = 0;
+  const started = Promise.withResolvers();
+  const download = Promise.withResolvers();
+  const { audio, button } = soundTest(() => {
+    downloads++;
+    started.resolve();
+    return download.promise;
+  });
+  assert.equal(downloads, 0);
+  const loading = button.click();
+  await started.promise;
+  await button.click();
+  download.resolve();
+  await loading;
+  assert.equal(audio.waves, 0);
+  await button.click();
+  assert.equal(audio.waves, 1);
+  assert.equal(downloads, 1);
 });
 
 // Radians that the head is lower than at rest.
