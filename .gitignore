@@ -1,0 +1,3 @@
+.DS_Store
+# Blender keeps the version before the last save.
+*.blend1
