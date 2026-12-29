@@ -1,5 +1,5 @@
 import { artworkWidth, artworkHeight, cx, framing, horizon, lens } from '../../landscape/camera.js';
-import { coats, createCat } from '../../landscape/fur.js';
+import { coats, compileCat, createCat } from '../../landscape/fur.js';
 import { loadCat, loadScene, makeRenderer } from '../../landscape/renderer.js';
 import { toDuals } from '../../landscape/rig.js';
 
@@ -55,7 +55,7 @@ function turn(pose, matrices, duals) {
   return { ...pose, matrices, duals, table, scale: (pose.size * lens) / c };
 }
 
-// Saves the picture that assets/still.webp is made from.
+// Saves the picture that the stills in assets are made from.
 async function saveStill(button) {
   button.disabled = true;
   const still = document.createElement('canvas');
@@ -66,6 +66,7 @@ async function saveStill(button) {
     const hill = makeRenderer(context, await loadScene(context));
     context.viewport(0, 0, still.width, still.height);
     hill.draw(0, eye, framing(still.width, still.height, .5, .5), 0, 2);
+    if (context.getError() !== context.NO_ERROR) throw new Error('Rendering failed');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(await new Promise(resolve => still.toBlob(resolve)));
     link.download = 'still.png';
@@ -84,8 +85,8 @@ async function saveStill(button) {
 async function start() {
   if (!gl) throw new Error('WebGL 2が必要です。');
   status.textContent = 'モデルを読み込んでいます…';
-  const model = await loadCat();
-  const cat = createCat(gl, model, 0, true);
+  const [model, fur] = await Promise.all([loadCat(), compileCat(gl, true)]);
+  const cat = createCat(gl, model, fur, 0);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.enable(gl.DEPTH_TEST);

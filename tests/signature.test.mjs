@@ -71,7 +71,7 @@ test('the pen covers the whole name', () => {
   }
 });
 
-// When every point of the ink shows first, on a screen with pixels of a certain size.
+// When every point of the ink first shows, on a screen with pixels of the given size.
 function times(pixel) {
   const step = 10, name = new Set(ink.flatMap(points => [...points])), shown = new Map();
   for (const stroke of strokes) {

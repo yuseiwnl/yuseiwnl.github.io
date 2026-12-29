@@ -1,5 +1,5 @@
 // Seconds for the whole name.
-const duration = 2.5;
+const duration = 1.8;
 // How finely the letters are sampled and how far the pen looks ahead, in units of the SVG.
 const grid = 1.5, reach = 6;
 
@@ -58,7 +58,7 @@ function cuts(edge, u, v, line) {
   return list.sort((a, b) => a - b);
 }
 
-// How far it is from one point of the outline to another along it.
+// The distance between two points along the outline.
 function along(a, b) {
   const apart = Math.abs(a.i - b.i);
   return a.ring === b.ring ? grid * Math.min(apart, a.ring.length - apart) : Infinity;
@@ -121,7 +121,7 @@ function middle(edge) {
   return points;
 }
 
-// Where the pen is heading at one of its places.
+// The direction of the pen at one of its places.
 function ahead(pen, k) {
   const way = angle(pen[Math.max(0, k - 2)], pen[k]), { axis = way } = pen[k];
   return Math.cos(axis - way) < 0 ? axis + Math.PI : axis;
@@ -286,7 +286,8 @@ function complete(stops, way, seen, corner, older) {
   return points;
 }
 
-// The ways to the end of the soft edge. The pen came along the outline (into) or stays on it (on).
+// The offsets from the outline to the end of its soft edge. into and on tell whether the pen came
+// along the outline and whether it stays on it.
 function outward(e, way, into, on) {
   const none = { x: 0, y: 0 };
   if (!e.ring) return [none];
@@ -371,7 +372,7 @@ export function trace(svg) {
   return { strokes, ends: letters.map(({ end }) => end) };
 }
 
-// The part of a stroke that is written at a time, as a path. Its end is round.
+// The part of a stroke that is written by a given time, as a path. Its growing end is round.
 export function written({ left, right, end }, time, scale, pixel) {
   const at = (x, y) => `${(scale * x).toFixed(2)} ${(scale * y).toFixed(2)}`;
   // The soft edge of the picture reaches beyond the outline, but ink to come mustn't show.
@@ -397,7 +398,7 @@ export function written({ left, right, end }, time, scale, pixel) {
       front.push(at(x, y));
     }
   }
-  // Inside other ink, its beginning is round, too.
+  // A stroke that begins inside other ink has a round beginning, too.
   const { x, y } = mix(left[0], right[0], 0.5), r = far(left[0], right[0]) / 2;
   for (let turn = 0; r && turn < 3.2; turn += Math.PI / 12) {
     const t = angle({ x, y }, right[0]) + turn;
@@ -411,7 +412,7 @@ export function written({ left, right, end }, time, scale, pixel) {
 export function createSignature(picture) {
   const shown = () => getComputedStyle(picture).opacity === '1';
   let strokes, ends, width, size, lifted, previous;
-  let path, count, time = 0, wanted = false, writing = false, over = shown();
+  let path, count, time = 0, wanted = false, held = false, writing = false, over = shown();
 
   async function load() {
     const [svg] = await Promise.all([fetch(picture.src).then(file => file.text()), picture.decode()]);
@@ -419,12 +420,22 @@ export function createSignature(picture) {
     width = +svg.match(/viewBox="0 0 (\S+)/)[1];
     ({ strokes, ends } = trace(svg));
     if (wanted) begin();
+    else if (held) hold();
+  }
+
+  // Hides the name until begin(), even after the time limit in style.css.
+  function hold() {
+    held = true;
+    if (over || writing || !strokes || shown()) return;
+    picture.style.clipPath = 'path("M0 0")';
+    picture.style.animation = 'none';
   }
 
   function begin() {
     wanted = true;
     if (over || writing || !strokes) return;
-    if (shown()) return finish();
+    // A clip path means that hold() is hiding it.
+    if (!picture.style.clipPath && shown()) return finish();
     writing = true;
     uncover();
     picture.style.animation = 'none';
@@ -477,5 +488,5 @@ export function createSignature(picture) {
       console.warn('Showing the name at once', error);
     });
   }
-  return { begin, lift, finish };
+  return { hold, begin, lift, finish };
 }

@@ -22,7 +22,7 @@ uniform float time;
 uniform sampler2D art, plate;
 uniform vec3 tailShadow[3];
 
-const int SKY = 0, SEA = 1, HILL = 2, GRASS = 3;
+const int SEA = 0, SKY = 1, HILL = 2, GRASS = 3;
 const vec2 size = vec2(${width}, ${height});
 
 float sq(float x) { return x*x; }
@@ -223,8 +223,8 @@ vec4 foreground() {
 
 void main() {
   detail = mipmap(art,p);
-  if (layer == SKY) outColor = vec4(sky(),1);
   if (layer == SEA) outColor = vec4(sea(),1);
+  if (layer == SKY) outColor = vec4(sky(),1);
   if (layer == HILL) outColor = foreground();
   if (layer == GRASS) {
     float alpha = (.34+.46*v.y)*smoothstep(0.,.36,v.z);

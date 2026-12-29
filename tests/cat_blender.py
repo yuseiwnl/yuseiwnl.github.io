@@ -130,7 +130,7 @@ def check_eyes(cat, faces, names):
             blink.value = amount
             bpy.context.view_layer.update()
             group = bpy.context.evaluated_depsgraph_get()
-            # Half way, the driver lifts the lids over the eyeball.
+            # Halfway, the driver lifts the lids over the eyeball.
             assert abs(bow.id_data.evaluated_get(group).key_blocks["Lid arc"].value - 4 * amount * (1 - amount)) < 1e-6
             lids = BVHTree.FromPolygons(channel(cat.evaluated_get(group).data.vertices, "co", 3), faces)
             count = 0
@@ -231,7 +231,6 @@ def check_sit(standing, seated, faces):
         points = channel(evaluated.data.vertices, "co", 3)
         assert np.isfinite(points).all() and points[:, 2].min() > -0.003, number
         check_surface(points, faces, f"Sit down frame {number}")
-        # The body keeps its volume as it changes shape.
         assert 0.95 < volume(points, faces) / volume(upright, faces) < 1.03, number
         assert abs(marking.inputs[0].default_value - keys["Seated tail"].value) < 1e-5, number
         for side in (".L", ".R"):
@@ -258,7 +257,6 @@ def check_sit(standing, seated, faces):
     for rest in sitter.data.bones:
         posed = walker.pose.bones[rest.name]
         assert (posed.head - rest.head_local).length < 2e-6 and (posed.tail - rest.tail_local).length < 2e-6, rest.name
-        # Every bone keeps its length.
         assert abs(rest.length / posed.bone.length - 1) < 1e-5, rest.name
     # Both sides share one set of leg bones, with the forearm and shin in a cat's proportion.
     length = {}

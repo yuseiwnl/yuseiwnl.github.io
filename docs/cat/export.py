@@ -1,4 +1,4 @@
-"""Export the edited skin + groom from cat.blend to assets/cat.glb using Blender 5.3.
+"""Export the edited skin + groom from cat.blend to assets/cat.glb.gz using Blender 5.3.
 
 blender -b --factory-startup --disable-autoexec docs/cat/cat.blend --python-exit-code 1 --python docs/cat/export.py
 
@@ -6,6 +6,7 @@ The primitive is the skinned undercoat. mesh.extras.groom points to one 64-byte
 record for each lock, with the fields that landscape/model.js lists.
 """
 
+import gzip
 import json
 import struct
 from pathlib import Path
@@ -230,10 +231,10 @@ def export():
     if bpy.context.mode != "OBJECT":
         bpy.ops.object.mode_set(mode="OBJECT")
     bpy.context.window.scene = cat.users_scene[0]
-    path = Path(__file__).resolve().parents[2] / "assets" / "cat.glb"
+    path = Path(__file__).resolve().parents[2] / "assets" / "cat.glb.gz"
     # Leave the last good asset untouched if an edit breaks the layout.
     with TemporaryDirectory() as folder:
-        staging = Path(folder) / path.name
+        staging = Path(folder) / "cat.glb"
         obj = web_skin(cat, folder)
         try:
             bpy.ops.object.select_all(action="DESELECT")
@@ -296,13 +297,16 @@ def export():
     doc["buffers"][0]["byteLength"] = len(binary)
     header = json.dumps(doc, separators=(",", ":")).encode()
     header += b" " * (-len(header) % 4)
-    path.write_bytes(
+    model = (
         struct.pack("<4s4I", b"glTF", 2, 28 + len(header) + len(binary), len(header), 0x4E4F534A)
         + header
         + struct.pack("<I4s", len(binary), b"BIN\0")
         + binary
     )
-    print(path, len(names), "bones,", len(groom) // 64, "guides,", path.stat().st_size, "bytes")
+    # Few hosts compress a model themselves. With mtime=0, the same cat always gives the same bytes.
+    packed = gzip.compress(model, mtime=0)
+    path.write_bytes(packed)
+    print(path, len(names), "bones,", len(groom) // 64, "guides,", len(packed), "of", len(model), "bytes")
 
 
 if __name__ == "__main__":

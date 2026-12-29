@@ -44,8 +44,11 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: roun
   pointer-events: none;
 }
 .landscape { overflow: clip }
+picture { display: contents }
 .landscape img {
   --zoom: 1.05;
+  /* Where the drop of the drawing forms, as a part of the height. 0 lets it fall from above. */
+  --hang: 0;
   height: 100%;
   object-fit: cover;
   object-position: 75% 68%;
@@ -79,7 +82,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: roun
 .pet:focus-visible span { opacity: 1; outline: 2px solid white; outline-offset: 2px }
 .hero:after {
   content: "";
-  background: radial-gradient(ellipse 43% 20% at 92% 4%, #022e669e 12%, transparent),
+  /* Darkens the clouds behind the menu. The menu keeps its size in a small window, so this does too. */
+  background: radial-gradient(ellipse max(43vw, 440px) max(20vh, 120px) at 92% max(4%, 28px), #022e66a8 16%, transparent),
               linear-gradient(180deg, #03245145, #06265000 21%, transparent 76%, #06275480);
 }
 header, .controls {
@@ -110,6 +114,8 @@ nav a:after {
   inset: auto 0 4px;
   background: currentColor;
   transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .25s ease-out;
 }
 nav a:hover:after { transform: scaleX(1) }
 nav svg { width: .9em; height: .9em; stroke-width: 2 }
@@ -142,12 +148,14 @@ h1 img { aspect-ratio: 407/178; transform: rotate(-6deg) }
   display: grid;
   place-items: center;
   border-radius: 50%;
+  transition: background .15s, opacity .3s;
 }
 .toggles button[hidden], .motion:not(.paused) svg:last-child, .motion.paused svg:first-child,
 .sound[aria-pressed=false] .audible, .sound[aria-pressed=true] .muted { display: none }
 .toggles .sound svg { width: 19px; height: 19px }
 .motion svg { width: 17px; height: 17px; stroke-width: 2.4 }
-.toggles button:hover { background: #ffffff29 }
+.toggles button:enabled:hover { background: #ffffff29 }
+.toggles button:disabled { opacity: .4; cursor: default }
 .toggles:not(:has(button:not([hidden]))) { display: none }
 @media (min-aspect-ratio: 2/1) {
   .landscape img { object-position: 75% 76% }
@@ -158,7 +166,8 @@ h1 img { aspect-ratio: 407/178; transform: rotate(-6deg) }
 }
 @media (max-aspect-ratio: 11/10) {
   .landscape { top: 17%; mask-image: linear-gradient(transparent, black 17%) }
-  .landscape img { object-position: 75% center }
+  /* The top fades out, so the drop forms below it. */
+  .landscape img { object-position: 75% center; --hang: .22 }
   h1 { width: min(42vw, 30vh); left: 31%; top: 21% }
   .hero:after { background: linear-gradient(#031d4c55, #00326b20 30%, transparent 48%, transparent 78%, #06275480) }
 }

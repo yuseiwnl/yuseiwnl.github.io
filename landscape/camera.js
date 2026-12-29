@@ -1,4 +1,4 @@
-// The size of the picture files.
+// The size of the still, and of the largest canvas.
 export const artworkWidth = 3840, artworkHeight = 2160;
 // The camera, an off-center pinhole, in pixels of the original painting.
 export const width = 1672,
@@ -47,21 +47,30 @@ float mipmap(sampler2D painting, vec2 p) {
 }
 `;
 
-export function compile(gl, vertex, fragment) {
+const pause = () => new Promise(done => setTimeout(done, 10));
+
+// Compiles in the background. Asking for the result before it is ready would stop the page.
+export async function compile(gl, vertex, fragment) {
   const program = gl.createProgram();
-  for (const [type, source] of [
+  const shaders = [
     [gl.VERTEX_SHADER, vertex],
     [gl.FRAGMENT_SHADER, fragment]
-  ]) {
+  ].map(([type, source]) => {
     const shader = gl.createShader(type);
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
     gl.attachShader(program, shader);
-    gl.deleteShader(shader);
-  }
+    return shader;
+  });
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  const parallel = gl.getExtension('KHR_parallel_shader_compile');
+  do await pause();
+  while (parallel && !gl.isContextLost() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR));
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    const logs = [...shaders.map(shader => gl.getShaderInfoLog(shader)), gl.getProgramInfoLog(program)];
+    throw new Error(logs.filter(Boolean).join('\n') || 'Could not compile a shader');
+  }
+  for (const shader of shaders) gl.deleteShader(shader);
   const locations = new Map();
   function uniform(name) {
     if (!locations.has(name)) locations.set(name, gl.getUniformLocation(program, name));
@@ -74,4 +83,12 @@ export function compile(gl, vertex, fragment) {
     gl.uniform4fv(uniform('frame'), frame);
   }
   return { program, uniform, use };
+}
+
+// Waits for the graphics card to finish, without stopping the page.
+export async function settle(gl) {
+  const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  while (fence && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) await pause();
+  gl.deleteSync(fence);
 }

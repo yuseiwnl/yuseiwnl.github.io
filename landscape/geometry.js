@@ -2,7 +2,7 @@ import { width as WIDTH, height as HEIGHT, horizon as HORIZON, lens as FOCAL_LEN
 
 const clamp = x => Math.min(1, Math.max(0, x));
 
-// Depths that put each pixel of the artwork back on the surface it shows.
+// Depths that put each pixel of the painting back on the surface it shows.
 function ocean(x, y) {
   const near = y - 714 + .157 * x;
   const far = y - 653 + .128 * x;
@@ -81,8 +81,9 @@ export function createMeshes(gl) {
     return { vao, count: indices.length };
   }
   return [
-    upload(grid(1, 1, 0, () => [10000, 0, 0, 0, 0])),
     upload(grid(280, 144, HORIZON, ocean)),
+    // The sky comes after the sea, so that the part behind the water costs nothing.
+    upload(grid(1, 1, 0, () => [10000, 0, 0, 0, 0])),
     upload(grid(418, 90, 581, hillside)),
     upload(meadow())
   ];

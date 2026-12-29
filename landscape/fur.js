@@ -174,7 +174,8 @@ mat4 rigid(vec4 q, vec4 d) {
 
 void main() {
 #ifdef BLOOM
-  if (coat.z!=1. && coat.z!=7.) {
+  // Only the ruff glows. Off a thin ear, the glow would stand in the sky as a halo.
+  if (coat.z!=1.) {
     gl_Position = vec4(2,2,2,1);
     gl_PointSize = 1.;
     return;
@@ -217,7 +218,7 @@ void main() {
   bind = root;
   vec3 delta = n*(depth*t*(.95-.40*t)) + lay*(.36*t);
   delta.y -= depth*.25*t*t;
-  // Half way through a blink, the lids rise by arc.x to pass over the eyeball.
+  // Halfway through a blink, the lids rise by arc.x to pass over the eyeball.
   p += expression.y * blink;
   p.z -= 4.*expression.y*(1.-expression.y)*arc.x;
   lash = arc.y;
@@ -332,9 +333,10 @@ void main() {
 #ifdef BLOOM
   float sun = smoothstep(.0,.78,dot(N,sunDirection));
   float edgeLight = 1.-smoothstep(.12,.64,abs(dot(N,V)));
-  // Off a thin ear, the glow would stand in the sky as a halo.
-  radiance = part==7. ? 0. : .064*sun*edgeLight;
+  radiance = .064*sun*edgeLight;
   gl_PointSize = .14*size*lens*frame.y*viewportHeight/world.z;
+  // Skip points without light. They add nothing, but large ones are slow to draw.
+  if (radiance<=0.) gl_Position = vec4(2,2,2,1);
 #endif
   // Lift the locks off the undercoat, which would cut into them, and the whiskers off the locks.
 #ifdef LOCKS
@@ -452,7 +454,7 @@ void main() {
   // Skylight from above and blue light off the water soften the shaded flank.
   float sky = .5-.5*surface.y;
   vec3 fill = mix(vec3(.43,.64,.98),vec3(.55,.76,1.09),sky);
-  // Darker fur turns bluer, like the painted rocks. More of it would turn the brown fur grey.
+  // Darker fur turns bluer, like the painted rocks. The brown parts get less, or they would look gray.
   fill += vec3(-.14,.30,.46)*(1.-base)*(part>3.5 && part<7.5 ? .25 : 1.);
   if (part>4.5 && part<7.5) fill.r += .13*smoothstep(.1,.24,base.r-base.b);
   vec3 color = base*mix(fill,1.12*sunColor,diffuse);
@@ -514,16 +516,20 @@ void main() {
 `;
 
 // turntable swaps the hill and its shadows for the floor of the viewer.
-export function createCat(gl, model, textureUnit, turntable = false) {
-  const rig = createRig(model),
-    mesh = uploadRagdoll(gl, model);
+export async function compileCat(gl, turntable = false) {
   const msaa = gl.getParameter(gl.SAMPLES) > 1;
   const header = '#version 300 es\n' + (turntable ? '#define TURNTABLE\n' : '') + (msaa ? '#define MSAA\n' : '');
-  const passes = [
+  const passes = await Promise.all([
     compile(gl, header + vertex, header + fragment),
     compile(gl, header + '#define LOCKS\n' + vertex, header + '#define LOCKS\n' + fragment),
     compile(gl, header + '#define BLOOM\n' + vertex, header + bloom)
-  ];
+  ]);
+  return { passes, msaa, turntable };
+}
+
+export function createCat(gl, model, { passes, msaa, turntable }, textureUnit) {
+  const rig = createRig(model),
+    mesh = uploadRagdoll(gl, model);
   coatVolume(gl, model.guides, textureUnit + 1);
   for (const pass of passes) {
     gl.useProgram(pass.program);
@@ -534,6 +540,7 @@ export function createCat(gl, model, textureUnit, turntable = false) {
   gl.activeTexture(gl.TEXTURE0 + textureUnit);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, model.texture);
+  model.texture.close();
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
   gl.uniform1i(passes[0].uniform('albedo'), textureUnit);

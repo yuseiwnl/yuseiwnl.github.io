@@ -169,7 +169,7 @@ export function createRig(model, random = Math.random) {
   const leanTo = spring(),
     nodTo = spring();
 
-  // The head bows to a hand above the chin and stays down between strokes.
+  // The head bows to a hand above the chin. It stays down between strokes and under a resting hand.
   let onHead = false,
     lastHead = -20;
   const bowing = () => time - lastHead <= 0.65;
@@ -218,7 +218,7 @@ export function createRig(model, random = Math.random) {
   function release() {
     last = null;
     if (held) lastContact = time;
-    held = false;
+    held = onHead = false;
   }
 
   function pose(seconds, dt = 0) {
@@ -241,7 +241,7 @@ export function createRig(model, random = Math.random) {
     if (held) trust = min(1, trust + dt * 0.21);
     else if (time - lastContact > 0.65) trust *= exp(-dt * 1.45);
     const lean = leanTo(cheekSide * pressure[6], 14, dt);
-    if (held && onHead) lastHead = time;
+    if (onHead) lastHead = time;
     const nod = nodTo(bowing() ? 1 : 0, 5, dt);
 
     for (let i = 0; i < pressure.length; i++) {
@@ -253,7 +253,7 @@ export function createRig(model, random = Math.random) {
       chin = response[6];
     const back = max(response[0], response[2]),
       stroke = response[4];
-    const motion = idle(time, held || time - lastContact < 1.5);
+    const motion = idle(time, held || onHead || time - lastContact < 1.5);
     const phase = motion ? (time - motion.start) / motion.duration : 0;
     const strength = motion ? motion.strength * ease((motion.end - time) / 0.55) : 0;
     // Settle into the paws, push up from the chest, then tip the chin up.

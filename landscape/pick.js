@@ -5,7 +5,6 @@ import { cx, horizon, lens } from './camera.js';
 export function createPicker({ P, N, J, W, coat, inhale, blink, indices }, duals, size) {
   const surface = P.map((value, i) => value + N[i] * coat[i - (i % 3)] * 0.84);
   const screen = new Float32Array(P.length);
-  const q = new Float64Array(8);
 
   return function pick(x, y, eye, breath, lids) {
     let nearest = -1,
@@ -15,29 +14,44 @@ export function createPicker({ P, N, J, W, coat, inhale, blink, indices }, duals
       const a = size * (surface[i] + inhale[i] * breath + blink[i] * lids);
       const b = size * (surface[i + 1] + inhale[i + 1] * breath + blink[i + 1] * lids);
       const c = size * (surface[i + 2] + inhale[i + 2] * breath + blink[i + 2] * lids);
-      // Blend the joints like the vertex shader of fur.js.
+      // Blend the joints like the vertex shader of fur.js. This runs for every vertex in every
+      // frame of a stroke, so it spells out the loops over x, y, z and w.
       const first = 8 * J[4 * v];
-      q.fill(0);
+      let qx = 0,
+        qy = 0,
+        qz = 0,
+        qw = 0;
+      let sx = 0,
+        sy = 0,
+        sz = 0,
+        sw = 0;
       for (let k = 4 * v; k < 4 * v + 4; k++) {
+        let w = W[k];
+        if (!w) continue;
         const j = 8 * J[k];
-        let same = 0;
-        for (let n = 0; n < 4; n++) same += duals[first + n] * duals[j + n];
-        const w = same < 0 ? -W[k] : W[k];
-        for (let n = 0; n < 8; n++) q[n] += w * duals[j + n];
+        const jx = duals[j],
+          jy = duals[j + 1],
+          jz = duals[j + 2],
+          jw = duals[j + 3];
+        const same = duals[first] * jx + duals[first + 1] * jy + duals[first + 2] * jz + duals[first + 3] * jw;
+        if (same < 0) w = -w;
+        qx += w * jx;
+        qy += w * jy;
+        qz += w * jz;
+        qw += w * jw;
+        sx += w * duals[j + 4];
+        sy += w * duals[j + 5];
+        sz += w * duals[j + 6];
+        sw += w * duals[j + 7];
       }
-      const length = Math.hypot(q[0], q[1], q[2], q[3]);
-      for (let n = 0; n < 8; n++) q[n] /= length;
-      const qx = q[0],
-        qy = q[1],
-        qz = q[2],
-        qw = q[3];
       // Turn the point, then add the shift that the dual part holds.
+      const twice = 2 / (qx * qx + qy * qy + qz * qz + qw * qw);
       const ux = qy * c - qz * b + qw * a,
         uy = qz * a - qx * c + qw * b,
         uz = qx * b - qy * a + qw * c;
-      const X = a + 2 * (qy * uz - qz * uy + qw * q[4] - q[7] * qx + qy * q[6] - qz * q[5]);
-      const Y = b + 2 * (qz * ux - qx * uz + qw * q[5] - q[7] * qy + qz * q[4] - qx * q[6]);
-      const Z = c + 2 * (qx * uy - qy * ux + qw * q[6] - q[7] * qz + qx * q[5] - qy * q[4]);
+      const X = a + twice * (qy * uz - qz * uy + qw * sx - sw * qx + qy * sz - qz * sy);
+      const Y = b + twice * (qz * ux - qx * uz + qw * sy - sw * qy + qz * sx - qx * sz);
+      const Z = c + twice * (qx * uy - qy * ux + qw * sz - sw * qz + qx * sy - qy * sx);
       const dx = cx + (lens * (X - eye[0])) / Z - x,
         dy = horizon + (lens * (Y - eye[1])) / Z - y;
       screen[i] = dx;

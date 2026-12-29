@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { gunzipSync } from 'node:zlib';
 import { artworkWidth, artworkHeight, framing, width, height } from '../landscape/camera.js';
 import { readRagdoll } from '../landscape/model.js';
 import { createPurr } from '../landscape/purr.js';
@@ -9,7 +10,8 @@ import { createRig } from '../landscape/rig.js';
 function read(file) {
   return readFileSync(new URL('../' + file, import.meta.url));
 }
-const file = read('assets/cat.glb');
+const packed = read('assets/cat.glb.gz');
+const file = gunzipSync(packed);
 const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
 const model = readRagdoll(bytes);
 const eye = [0, 0];
@@ -88,7 +90,7 @@ test('the independent eyes use the original iris paintings behind the moving lid
 
 test('the model stays within budget, with long fur reserved for the ruff and plume', () => {
   assert.ok(model.indices.length / 3 >= 27000 && model.indices.length / 3 <= 31000);
-  assert.ok(file.length < 2.6e6, file.length + ' bytes');
+  assert.ok(packed.length < 1.9e6, packed.length + ' bytes');
   const height = Array.from({ length: 10 }, () => []);
   for (let i = 0; i < model.P.length; i += 3) {
     const part = model.coat[i + 2];
@@ -220,7 +222,7 @@ function turn(pose, rest, name) {
   return Math.acos(Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / Math.hypot(b[0], b[1], b[2]) ** 2));
 }
 
-// Illustration pixels between the shadows of Tail.08 in two poses.
+// Pixels of the painting between the shadows of Tail.08 in two poses.
 function reach(pose, rest) {
   return Math.hypot(pose.shadow[6] - rest.shadow[6], pose.shadow[7] - rest.shadow[7]);
 }
@@ -505,14 +507,21 @@ test('the 4K still and moving scene use the same crop and picking coordinates', 
   }
 });
 
-test('background, terrain and still are 4K WebPs', () => {
+test('the still is a 4K WebP, and phones and the scene get smaller pictures', () => {
   assert.deepEqual([artworkWidth, artworkHeight], [3840, 2160]);
-  assert.ok(read('index.html').toString().includes('assets/still.webp'));
-  for (const name of ['background', 'terrain', 'still']) {
+  const page = read('index.html').toString();
+  for (const [name, width, limit] of [
+    ['still', 3840, 0.9e6],
+    ['still-phone', 2560, 0.3e6],
+    ['background', 2560, 0.35e6],
+    ['terrain', 2560, 0.35e6]
+  ]) {
     const data = read('assets/' + name + '.webp');
     assert.equal(data.toString('ascii', 8, 16), 'WEBPVP8 ');
-    assert.equal(data.readUInt16LE(26) & 16383, artworkWidth);
-    assert.equal(data.readUInt16LE(28) & 16383, artworkHeight);
+    assert.equal(data.readUInt16LE(26) & 16383, width);
+    assert.equal(data.readUInt16LE(28) & 16383, (width * artworkHeight) / artworkWidth);
+    assert.ok(data.length < limit, name + ' has ' + data.length + ' bytes');
+    assert.equal(page.includes(`"assets/${name}.webp"`), name.startsWith('still'));
   }
 });
 
@@ -628,6 +637,14 @@ test('petting the head bows it until the hand is gone, and petting elsewhere lea
       near(bow(playUntil(cat, 1, 4), resting(4)), 0, 0.02);
     }
   }
+});
+
+test('the head stays down under a mouse that rests on it, until the mouse leaves', () => {
+  const cat = createRig(model, () => 0.999);
+  cat.touch(crown, 0.5);
+  assert.ok(bow(playUntil(cat, 0, 8), resting(8)) > 0.3);
+  cat.release();
+  near(bow(playUntil(cat, 8, 11), resting(11)), 0, 0.02);
 });
 
 test('the head comes up again under a finger that slides on to the back', () => {

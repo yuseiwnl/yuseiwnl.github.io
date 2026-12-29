@@ -4,10 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0449a8">
-  <title>Yusei — Portfolio</title>
-  <meta name="description" content="猫と一緒に海を眺める、Yuseiのポートフォリオ。">
+  <title>Yusei</title>
   <link rel="icon" href="assets/mark.svg">
-  <link rel="preload" href="assets/still.webp" as="image">
   <link rel="stylesheet" href="style.css">
   <script src="site.js" defer></script>
 </head>
@@ -15,7 +13,10 @@
   <main>
     <section class="hero" id="top" aria-label="海を見渡す丘">
       <div class="landscape">
-        <img src="assets/still.webp" fetchpriority="high" alt="青い海を見下ろす丘に、ふさふさの尻尾のラグドールが座っている">
+        <picture>
+          <source media="(max-width: 760px), (max-height: 560px)" srcset="assets/still-phone.webp">
+          <img src="assets/still.webp" fetchpriority="high" alt="青い海を見下ろす丘に、ふさふさの尻尾のラグドールが座っている">
+        </picture>
         <canvas hidden aria-hidden="true"></canvas>
         <button class="pet" type="button" hidden aria-label="ラグドールをなでる"><span>なでる</span></button>
       </div>
