@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const root = new URL('../', import.meta.url);
@@ -14,4 +14,10 @@ test('the page preloads exactly the modules that the scene imports', () => {
   })(new URL('landscape/scene.js', root));
   const preloaded = [...page.matchAll(/rel="modulepreload" href="(.+?)"/g)].map(([, file]) => new URL(file, root).href);
   assert.deepEqual(preloaded.sort(), [...needed].sort());
+});
+
+test('the icons exist', () => {
+  const files = [...page.matchAll(/rel="(?:apple-touch-)?icon" href="(.+?)"/g)];
+  assert.equal(files.length, 2);
+  for (const [, file] of files) assert.ok(existsSync(new URL(file, root)), file);
 });
