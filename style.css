@@ -180,6 +180,9 @@ h1 img { aspect-ratio: 407/178; transform: rotate(-6deg) }
   .toggles { gap: 0; padding: 3px }
   .toggles button { width: 34px; height: 34px }
 }
+@media (pointer: coarse) {
+  .toggles button { width: 44px; height: 44px }
+}
 @media (max-aspect-ratio: 2/3) {
   .landscape img { object-position: 83% center }
   h1 { width: min(60vw, 30vh); left: 43% }
