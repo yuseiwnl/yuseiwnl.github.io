@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { artworkWidth, artworkHeight, framing, width, height } from '../landscape/camera.js';
 import { readRagdoll } from '../landscape/model.js';
-import { createSound } from '../landscape/sound.js';
+import { createSound, seaLoop } from '../landscape/sound.js';
 import { createRig } from '../landscape/rig.js';
 
 function read(file) {
@@ -554,8 +554,10 @@ function soundTest(load) {
       return {
         start() {
           assert.equal(this.loop, true);
-          if (this.buffer === sea) audio.waves++;
-          else audio.starts++;
+          if (this.buffer === sea) {
+            assert.deepEqual([this.loopStart, this.loopEnd], seaLoop);
+            audio.waves++;
+          } else audio.starts++;
         },
         stop() {
           if (this.buffer === sea) audio.waves--;
@@ -590,6 +592,15 @@ function soundTest(load) {
   sound.setVisible(true);
   return { audio, button, sound };
 }
+
+test('the recording of the sea goes on at both ends of its loop', () => {
+  const data = read('assets/ambience.m4a');
+  const header = data.indexOf('mvhd');
+  const duration = data.readUInt32BE(header + 20) / data.readUInt32BE(header + 16);
+  const [start, end] = seaLoop;
+  assert.ok(start >= 0.2 && duration - end >= 0.2, duration + ' seconds');
+  assert.ok(data.length < 1.2e6);
+});
 
 test('the sea starts on opt-in, the cat purrs on contact and mute stops both', async () => {
   const { audio, button, sound } = soundTest();

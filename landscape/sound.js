@@ -1,16 +1,21 @@
 import { createPurrBuffer } from './purr.js';
 
+// In seconds. The file goes on a little at both ends, as decoders may shift it.
+export const seaLoop = [0.25, 106.25];
+
 async function loadSea(context) {
-  const response = await fetch(new URL('../assets/ambience.mp3', import.meta.url));
+  const response = await fetch(new URL('../assets/ambience.m4a', import.meta.url));
   if (!response.ok) throw new Error('Could not load seaside audio');
   return context.decodeAudioData(await response.arrayBuffer());
 }
 
-function loop(context, buffer) {
+function loop(context, buffer, [start, end] = [0, buffer.duration]) {
   const source = context.createBufferSource();
   const volume = context.createGain();
   source.buffer = buffer;
   source.loop = true;
+  source.loopStart = start;
+  source.loopEnd = end;
   volume.gain.value = 0;
   source.connect(volume).connect(context.destination);
   source.start();
@@ -63,7 +68,7 @@ export function createSound(button, Context = window.AudioContext, load = loadSe
     // A phone call, for example, can stop the audio while the page is away.
     if (context && context.state !== 'running') context.resume().catch(() => {});
     if (seaBuffer && !sea) {
-      sea = loop(context, seaBuffer);
+      sea = loop(context, seaBuffer, seaLoop);
       sea.fade(0.45, 0.45);
     }
   }
