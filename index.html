@@ -29,7 +29,9 @@
     <section class="hero" id="top" aria-label="海を見渡す丘">
       <div class="landscape">
         <picture>
+          <source media="(max-width: 760px), (max-height: 560px)" type="image/avif" srcset="assets/still-phone.avif">
           <source media="(max-width: 760px), (max-height: 560px)" srcset="assets/still-phone.webp">
+          <source type="image/avif" srcset="assets/still.avif">
           <img src="assets/still.webp" fetchpriority="high" alt="青い海を見下ろす丘に、ふさふさの尻尾のラグドールが座っている">
         </picture>
         <canvas hidden aria-hidden="true"></canvas>

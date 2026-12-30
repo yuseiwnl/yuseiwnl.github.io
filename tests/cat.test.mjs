@@ -522,6 +522,12 @@ test('the still is a 4K WebP, and phones and the scene get smaller pictures', ()
     assert.equal(data.readUInt16LE(28) & 16383, (width * artworkHeight) / artworkWidth);
     assert.ok(data.length < limit, name + ' has ' + data.length + ' bytes');
     assert.equal(page.includes(`"assets/${name}.webp"`), name.startsWith('still'));
+    if (!name.startsWith('still')) continue;
+    const small = read('assets/' + name + '.avif'), size = small.indexOf('ispe');
+    assert.equal(small.toString('ascii', 4, 12), 'ftypavif');
+    assert.deepEqual([small.readUInt32BE(size + 8), small.readUInt32BE(size + 12)], [width, (width * 9) / 16]);
+    assert.ok(small.length < data.length / 1.5);
+    assert.ok(page.indexOf(`"assets/${name}.avif"`) < page.indexOf(`"assets/${name}.webp"`));
   }
 });
 
