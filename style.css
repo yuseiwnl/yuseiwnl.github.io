@@ -89,14 +89,16 @@ picture { display: contents }
 header, .controls {
   position: absolute;
   z-index: 2;
-  inset-inline: var(--edge);
+  /* Keep clear of the notch. */
+  left: max(var(--edge), env(safe-area-inset-left) + 12px);
+  right: max(var(--edge), env(safe-area-inset-right) + 12px);
   display: flex;
   align-items: center;
   font-size: 15px;
   letter-spacing: .04em;
   text-shadow: 0 1px 7px #001e4b61;
 }
-header { top: var(--vertical) }
+header { top: max(var(--vertical), env(safe-area-inset-top)) }
 .logo { width: 47px; margin-right: auto }
 nav { display: flex; gap: clamp(26px, 3vw, 60px); font-weight: 500 }
 nav a {
@@ -131,7 +133,7 @@ h1 {
   filter: drop-shadow(0 2px 12px #00437b21);
 }
 h1 img { aspect-ratio: 407/178; transform: rotate(-6deg) }
-.controls { bottom: var(--vertical); justify-content: flex-end }
+.controls { bottom: max(var(--vertical), env(safe-area-inset-bottom)); justify-content: flex-end }
 .toggles {
   display: flex;
   gap: 3px;
@@ -183,7 +185,8 @@ h1 img { aspect-ratio: 407/178; transform: rotate(-6deg) }
   h1 { width: min(60vw, 30vh); left: 43% }
 }
 @media (max-height: 560px) and (orientation: landscape) {
-  .hero { --vertical: 15px }
+  /* Low enough that the page never scrolls. Safari misplaces a scrolled page when the phone is turned. */
+  .hero { --vertical: 15px; min-height: max(240px, 30vw) }
   h1 { top: 27%; width: min(25vw, 40vh) }
   .controls { justify-content: flex-start; pointer-events: none }
   .controls > * { pointer-events: auto }
